@@ -41,40 +41,22 @@
     });
   }
 
-  // 3. Copy Email Button
-  const copyEmailBtn = document.getElementById('copy-email-btn');
-  if (copyEmailBtn) {
-    const originalLabel = copyEmailBtn.querySelector('.copy-label');
-    copyEmailBtn.addEventListener('click', function () {
-      const email = copyEmailBtn.getAttribute('data-email') || '14udayanjoshi@gmail.com';
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(email).then(function () {
-          if (originalLabel) {
-            const prev = originalLabel.textContent;
-            originalLabel.textContent = 'Email Copied!';
-            setTimeout(function () {
-              originalLabel.textContent = prev;
-            }, 1800);
-          }
-        });
-      } else {
-        window.location.href = 'mailto:' + email;
-      }
-    });
-  }
-
-  // 4. Patents Filter Tabs & Live Search
+  // 3. Patents Filter Tabs, Live Search & Initial Collapse (Top 6)
   const filterTabs = document.querySelectorAll('.filter-tab');
   const searchInput = document.getElementById('patent-search');
   const patentCards = document.querySelectorAll('.patent-card');
   const emptyState = document.getElementById('patent-empty');
+  const moreWrap = document.getElementById('patents-more-wrap');
+  const toggleBtn = document.getElementById('patents-toggle-btn');
 
+  const INITIAL_LIMIT = 6;
   let activeFilter = 'all';
   let searchQuery = '';
+  let showAll = false;
 
   function updatePatents() {
     if (!patentCards.length) return;
-    let visibleCount = 0;
+    const matched = [];
 
     patentCards.forEach(function (card) {
       const status = card.getAttribute('data-status') || '';
@@ -83,20 +65,49 @@
       const matchesQuery = !searchQuery || text.indexOf(searchQuery) !== -1;
 
       if (matchesTab && matchesQuery) {
-        card.removeAttribute('hidden');
-        visibleCount++;
+        matched.push(card);
       } else {
         card.setAttribute('hidden', '');
       }
     });
 
+    const isDefaultUnfiltered = activeFilter === 'all' && !searchQuery;
+    const shouldCap = isDefaultUnfiltered && !showAll && matched.length > INITIAL_LIMIT;
+
+    matched.forEach(function (card, idx) {
+      if (shouldCap && idx >= INITIAL_LIMIT) {
+        card.setAttribute('hidden', '');
+      } else {
+        card.removeAttribute('hidden');
+      }
+    });
+
     if (emptyState) {
-      if (visibleCount === 0) {
+      if (matched.length === 0) {
         emptyState.removeAttribute('hidden');
       } else {
         emptyState.setAttribute('hidden', '');
       }
     }
+
+    if (moreWrap && toggleBtn) {
+      if (isDefaultUnfiltered && matched.length > INITIAL_LIMIT) {
+        moreWrap.removeAttribute('hidden');
+        toggleBtn.setAttribute('aria-expanded', String(showAll));
+        toggleBtn.textContent = showAll
+          ? 'Show fewer filings ↑'
+          : 'Show all ' + matched.length + ' filings ↓';
+      } else {
+        moreWrap.setAttribute('hidden', '');
+      }
+    }
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      showAll = !showAll;
+      updatePatents();
+    });
   }
 
   filterTabs.forEach(function (tab) {
@@ -119,7 +130,10 @@
     });
   }
 
-  // 5. Section Scroll-Spy for Header Nav
+  // Initialize patent card collapse on load
+  updatePatents();
+
+  // 4. Section Scroll-Spy for Header Nav
   const sectionAnchors = document.querySelectorAll('.nav-links a[href^="#"]');
   if (sectionAnchors.length && 'IntersectionObserver' in window) {
     const sections = [];
